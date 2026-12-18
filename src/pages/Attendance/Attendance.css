@@ -1,5 +1,7 @@
 /* File: src/pages/Attendance/Attendance.css */
 
+.attendance-view{padding-bottom:8px;}
+
 /* ===== CONFIGURATION FORM GRID ===== */
 .form-row{
   display:grid;
@@ -117,7 +119,7 @@
 /* ===== STICKY BOTTOM SAVE BAR ===== */
 .sticky-save-bar{
   position:sticky;bottom:76px;z-index:20;
-  margin:14px 0 6px;
+  margin:12px 0 0;
 }
 .sticky-save-card{
   background:rgba(255,255,255,.96);

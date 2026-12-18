@@ -83,7 +83,7 @@ export default function Attendance({
   };
 
   return (
-    <section className="view active">
+    <section className="view active attendance-view">
       <ScanAttendanceCard
         scanBusy={scanBusy}
         scanData={scanData}
@@ -228,7 +228,6 @@ export default function Attendance({
           </div>
         </div>
       </div>
-      <p className="app-footer">BCA App</p>
 
       {activePicker && (
         <div

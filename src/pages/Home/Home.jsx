@@ -180,6 +180,14 @@ export default function Home({
                   <div className="tt-timeline-info">
                     <div className="tt-timeline-time">H{slot.hour} • {slot.label}</div>
                     <div className="tt-timeline-subject">{subject}</div>
+                    {isCurrent && (
+                      <div className="tt-live-progress-track" aria-hidden="true">
+                        <div
+                          className="tt-live-progress-fill"
+                          style={{ width: `${Math.min(100, Math.max(4, ((nowMinutes - startMin) / (endMin - startMin)) * 100))}%` }}
+                        ></div>
+                      </div>
+                    )}
                   </div>
                   <span className={'tt-preview-pill ' + stateClass}>
                     {isCurrent && <span className="tt-live-dot"></span>}
@@ -200,7 +208,9 @@ export default function Home({
         })}
       </div>
 
-      <p className="app-footer">Created by Godson</p>
+      <footer className="home-footer">
+        <span className="home-footer-pill">BCA App • II BCA D • Created by Godson</span>
+      </footer>
     </section>
   );
 }
