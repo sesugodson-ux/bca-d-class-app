@@ -1,4 +1,5 @@
 // File: src/pages/Attendance/Attendance.jsx
+import { useState } from 'react';
 import StatBox from '../../components/common/StatBox';
 import { HOURS, DAY_ORDERS } from '../../utils/constants';
 import { languageBadgeFor } from '../../utils/helpers';
@@ -32,6 +33,40 @@ export default function Attendance({
     setSubjectVal(subjects.indexOf(scheduled) !== -1 ? scheduled : '');
   }
 
+  const [activePicker, setActivePicker] = useState(null); // null | 'dayOrder' | 'hour' | 'subject'
+  const activeDayOrder = dayOrderVal || String(effectiveDayOrder);
+
+  function handlePickDayOrder(d){
+    const nextDo = String(d);
+    setDayOrderVal(nextDo);
+    if(hourVal) syncSubjectForSlot(nextDo, hourVal);
+    setActivePicker(null);
+  }
+
+  function handlePickHour(h){
+    const nextHour = String(h);
+    setHourVal(nextHour);
+    syncSubjectForSlot(effectiveDayOrder, nextHour);
+    setActivePicker(null);
+  }
+
+  function handlePickSubject(subj){
+    setSubjectVal(subj);
+    setActivePicker(null);
+  }
+
+  const chevronIcon = (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
+
+  const pickerTitleMap = {
+    dayOrder: 'Select Day Order',
+    hour: 'Select Hour',
+    subject: 'Select Subject / Period'
+  };
+
   return (
     <section className="view active">
       <ScanAttendanceCard
@@ -49,38 +84,44 @@ export default function Attendance({
           <div className="field"><label>Date</label><input type="date" className={shakeCls('dateInput')} value={dateVal} onChange={function(e){ setDateVal(e.target.value); }} /></div>
           <div className="field">
             <label>Day Order</label>
-            <select
-              value={dayOrderVal || String(effectiveDayOrder)}
-              onChange={function(e){
-                const nextDo = e.target.value;
-                setDayOrderVal(nextDo);
-                if(hourVal) syncSubjectForSlot(nextDo, hourVal);
-              }}
+            <button
+              type="button"
+              className="picker-trigger"
+              aria-haspopup="dialog"
+              aria-expanded={activePicker === 'dayOrder'}
+              onClick={function(){ setActivePicker('dayOrder'); }}
             >
-              {DAY_ORDERS.map(function(d){
-                return <option key={d} value={d}>Day Order {d}</option>;
-              })}
-            </select>
+              <span className="picker-trigger-text">Day Order {activeDayOrder}</span>
+              {chevronIcon}
+            </button>
           </div>
-          <div className="field"><label>Hour</label>
-            <select
-              className={shakeCls('hourInput')}
-              value={hourVal}
-              onChange={function(e){
-                const h = e.target.value;
-                setHourVal(h);
-                syncSubjectForSlot(effectiveDayOrder, h);
-              }}
+          <div className="field">
+            <label>Hour</label>
+            <button
+              type="button"
+              className={'picker-trigger' + shakeCls('hourInput') + (!hourVal ? ' placeholder' : '')}
+              aria-haspopup="dialog"
+              aria-expanded={activePicker === 'hour'}
+              onClick={function(){ setActivePicker('hour'); }}
             >
-              <option value="">Select hour…</option>
-              {HOURS.map(function(h){ return <option key={h} value={h}>{h}</option>; })}
-            </select>
+              <span className="picker-trigger-text">{hourVal ? 'Hour ' + hourVal : 'Select hour…'}</span>
+              {chevronIcon}
+            </button>
           </div>
-          <div className="field"><label>Subject / Period</label>
-            <select className={shakeCls('subjectInput')} value={subjectVal} onChange={function(e){ setSubjectVal(e.target.value); }}>
-              <option value="" disabled>{subjects.length ? 'Select subject…' : 'No subjects configured — add one in Admin Settings'}</option>
-              {subjects.map(function(s){ return <option key={s} value={s}>{s}</option>; })}
-            </select>
+          <div className="field">
+            <label>Subject / Period</label>
+            <button
+              type="button"
+              className={'picker-trigger' + shakeCls('subjectInput') + (!subjectVal ? ' placeholder' : '')}
+              aria-haspopup="dialog"
+              aria-expanded={activePicker === 'subject'}
+              onClick={function(){ setActivePicker('subject'); }}
+            >
+              <span className="picker-trigger-text">
+                {subjectVal || (subjects.length ? 'Select subject…' : 'No subjects configured')}
+              </span>
+              {chevronIcon}
+            </button>
           </div>
         </div>
       </section>
@@ -173,6 +214,90 @@ export default function Attendance({
         </div>
       </div>
       <p className="app-footer">BCA App</p>
+
+      {activePicker && (
+        <div
+          className="do-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pickerModalTitle"
+          onClick={function(e){ if(e.target === e.currentTarget) setActivePicker(null); }}
+        >
+          <div className="do-modal-card">
+            <div className="do-modal-head">
+              <h3 id="pickerModalTitle" className="do-modal-title">{pickerTitleMap[activePicker]}</h3>
+              <button
+                type="button"
+                className="do-modal-close"
+                aria-label="Close picker"
+                onClick={function(){ setActivePicker(null); }}
+              >
+                ×
+              </button>
+            </div>
+
+            {activePicker === 'dayOrder' && (
+              <div className="do-modal-grid">
+                {DAY_ORDERS.map(function(d){
+                  const isSelected = String(d) === String(activeDayOrder);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      className={'do-modal-option' + (isSelected ? ' active' : '')}
+                      onClick={function(){ handlePickDayOrder(d); }}
+                    >
+                      Day Order {d}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activePicker === 'hour' && (
+              <div className="do-modal-grid">
+                {HOURS.map(function(h){
+                  const isSelected = String(h) === String(hourVal);
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      className={'do-modal-option' + (isSelected ? ' active' : '')}
+                      onClick={function(){ handlePickHour(h); }}
+                    >
+                      Hour {h}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activePicker === 'subject' && (
+              subjects.length === 0 ? (
+                <p className="empty-state" style={{ margin: '4px 0' }}>
+                  No subjects configured — add one in Admin Settings
+                </p>
+              ) : (
+                <div className="subject-modal-list">
+                  {subjects.map(function(s){
+                    const isSelected = s === subjectVal;
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        className={'do-modal-option subject-option' + (isSelected ? ' active' : '')}
+                        onClick={function(){ handlePickSubject(s); }}
+                      >
+                        {s}
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
