@@ -1,5 +1,4 @@
 // File: src/utils/helpers.js
-import { DSE_SCHEDULE } from './constants';
 
 export function safeParse(json, fallback){
   try{ const v = JSON.parse(json); return v==null ? fallback : v; }
@@ -58,10 +57,6 @@ export function numericRollCompare(a, b){
   const safeA = isNaN(numA) ? 0 : numA;
   const safeB = isNaN(numB) ? 0 : numB;
   return safeA - safeB;
-}
-
-export function getDseForSlot(dayOrder, hour){
-  return DSE_SCHEDULE[String(dayOrder)+'-'+String(hour)] || null;
 }
 
 export function languageBadgeFor(student){

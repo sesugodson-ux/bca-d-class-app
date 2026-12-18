@@ -1,47 +1,132 @@
 // File: src/pages/MyAttendance/MyAttendance.jsx
-import React from 'react';
+import { useState, useMemo } from 'react';
+import ProgressRing from '../../components/common/ProgressRing';
 import { HOURS } from '../../utils/constants';
-import { formatNiceDate } from '../../utils/helpers';
+import { formatNiceDate, todayISO } from '../../utils/helpers';
 import './MyAttendance.css';
 
-export default function MyAttendance({ currentUser, getStudentHistoryRows, getAttendancePercent, handleStudentSelfPdfDownload, goLanding }){
+const FILTERS = ['All', 'This Week', 'This Month'];
+
+export default function MyAttendance({
+  currentUser,
+  getStudentHistoryRows,
+  getAttendancePercent,
+  studentAttendanceStats = {},
+  handleStudentSelfPdfDownload,
+  goLanding
+}){
+  const [filter, setFilter] = useState('All');
   const safeRoll = String(currentUser.rollNo).trim();
   const rows = getStudentHistoryRows(safeRoll);
   const pct = getAttendancePercent(safeRoll);
+
+  const filteredRows = useMemo(function(){
+    if(filter === 'All') return rows;
+    const today = todayISO();
+    const todayDate = new Date(today + 'T00:00:00');
+    if(filter === 'This Week'){
+      const weekAgo = new Date(todayDate.getTime() - 6 * 86400000);
+      return rows.filter(function(r){
+        const dt = new Date(r.date + 'T00:00:00');
+        return dt >= weekAgo && dt <= todayDate;
+      });
+    }
+    const monthPrefix = today.slice(0, 7); // YYYY-MM
+    return rows.filter(function(r){ return String(r.date || '').startsWith(monthPrefix); });
+  }, [rows, filter]);
+
   return (
     <section className="view active">
-      <div className="landing-intro">
-        <p className="landing-eyebrow">My Attendance · Roll No {safeRoll}</p>
-        <h2 className="landing-heading">Your Attendance Report</h2>
+      <div className="report-header-row">
+        <div className="report-title-wrap">
+          <p className="report-eyebrow">My Attendance · Roll No {safeRoll}</p>
+          <h2 className="report-heading">Attendance Report</h2>
+        </div>
+        <button type="button" className="report-pdf-btn" onClick={handleStudentSelfPdfDownload}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download PDF
+        </button>
       </div>
 
-      {pct!=null && (
-        <div className="semester-pct-hero">
-          <div className="pct-num">{pct}%</div>
-          <div className="pct-label">Overall attendance across all saved reports</div>
+      {/* Horizontal Filter Chips */}
+      <div className="report-filter-row" role="tablist" aria-label="Filter absences">
+        {FILTERS.map(function(tab){
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab}
+              className={'report-filter-chip' + (filter === tab ? ' active' : '')}
+              onClick={function(){ setFilter(tab); }}
+            >
+              {tab}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Circular Progress Ring Card */}
+      <section className="card report-ring-card">
+        <ProgressRing
+          percent={pct != null ? pct : 0}
+          size={86}
+          strokeWidth={8.5}
+          label={pct != null ? pct + '%' : '—'}
+        />
+        <div className="report-ring-meta">
+          <div className="report-ring-roll">Roll No {safeRoll}</div>
+          <div className="report-ring-title">Overall Attendance</div>
+          <p className="report-ring-sub">
+            {studentAttendanceStats.conducted > 0
+              ? `${studentAttendanceStats.present} present of ${studentAttendanceStats.conducted} conducted hours.`
+              : 'Overall attendance across all saved reports.'}
+          </p>
         </div>
-      )}
+      </section>
 
       <section className="card">
         <div className="card-title-row">
           <h2 className="card-title">Absence Record</h2>
-          <button type="button" className="link-btn" onClick={handleStudentSelfPdfDownload}>Download PDF</button>
+          <span className="helper-text" style={{ margin: 0 }}>
+            {filteredRows.length} {filteredRows.length === 1 ? 'day' : 'days'}
+          </span>
         </div>
-        {rows.length===0 && <div className="empty-state">No absences recorded — great job! Full attendance in all saved reports.</div>}
-        <div style={{display:'grid',gap:10}}>
-          {rows.map(function(r){
+
+        {filteredRows.length === 0 && (
+          <div className="empty-state">
+            {rows.length === 0
+              ? 'No absences recorded — great job! Full attendance in all saved reports.'
+              : `No absences recorded for "${filter}".`}
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gap: 10 }}>
+          {filteredRows.map(function(r){
             return (
-              <div key={r.date} style={{border:'1px solid var(--panel-border)',borderRadius:12,background:'var(--panel-soft)',padding:12}}>
-                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom: r.isFullDay ? 0 : 8}}>
-                  <div style={{fontWeight:800,color:'var(--text)',fontSize:13.5}}>{formatNiceDate(r.date)}</div>
-                  <span style={{fontSize:11,fontWeight:700,padding:'3px 10px',borderRadius:999,background: r.isFullDay ? 'rgba(255,77,77,.14)' : 'rgba(255,204,0,.14)',color: r.isFullDay ? 'var(--danger)' : 'var(--warn)',border:'1px solid '+(r.isFullDay ? 'rgba(255,77,77,.3)' : 'rgba(255,204,0,.3)'),whiteSpace:'nowrap'}}>
-                    {r.isFullDay ? 'Full Day (All '+HOURS.length+' Hours)' : r.hoursAbsent.length+' Hour'+(r.hoursAbsent.length===1?'':'s')+' Missed'}
+              <div key={r.date} className="absence-card">
+                <div className="absence-card-top">
+                  <div>
+                    <div className="absence-date">
+                      {formatNiceDate(r.date)}
+                      {r.dayOrder != null ? ` • Day Order ${r.dayOrder}` : ''}
+                    </div>
+                    <div className="absence-sub">Section II BCA D</div>
+                  </div>
+                  <span className={'absence-badge ' + (r.isFullDay ? 'full' : 'partial')}>
+                    {r.isFullDay
+                      ? `Full Day (${HOURS.length} hrs)`
+                      : `${r.hoursAbsent.length} Hour${r.hoursAbsent.length === 1 ? '' : 's'} Missed`}
                   </span>
                 </div>
                 {!r.isFullDay && (
-                  <div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:2}}>
+                  <div className="absence-hours-row">
                     {r.hoursAbsent.map(function(h){
-                      return <span key={h} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minWidth:26,height:26,padding:'0 8px',borderRadius:8,background:'rgba(255,77,77,.12)',border:'1px solid rgba(255,77,77,.28)',color:'var(--danger)',fontSize:12,fontWeight:800}}>H{h}</span>;
+                      return <span key={h} className="absence-hour-chip">H{h}</span>;
                     })}
                   </div>
                 )}
@@ -51,7 +136,7 @@ export default function MyAttendance({ currentUser, getStudentHistoryRows, getAt
         </div>
       </section>
 
-      <button type="button" className="btn btn-secondary" onClick={goLanding}>Logout / Back to Home</button>
+      <button type="button" className="btn btn-secondary" onClick={goLanding}>Back to Home</button>
     </section>
   );
 }

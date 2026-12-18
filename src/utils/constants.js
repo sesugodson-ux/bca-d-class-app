@@ -54,11 +54,5 @@ export const DAY_ORDERS = [1,2,3,4,5,6];
 export const HOURS = [1,2,3,4,5];
 export const PART_ONE_OPTIONS = ["Tamil","French","Hindi","Sanskrit","Telugu"];
 
-export const DSE_SCHEDULE = {
-  '2-4': 'DSE Lab',
-  '2-5': 'DSE Lab',
-  '4-1': 'DSE Theory'
-};
-
 export const STUDY_TABLE = 'study_materials';
 export const STUDY_BUCKET = 'materials';

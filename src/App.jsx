@@ -9,7 +9,7 @@ import {
 } from './utils/constants';
 import {
   safeParse, todayISO, formatNiceDate, isValidDobFormat, escapeCsv,
-  storagePathFromUrl, numericRollCompare, getDseForSlot, normalizeRollNo,
+  storagePathFromUrl, numericRollCompare, normalizeRollNo,
   credentialsMatch, groupHistoryByDate
 } from './utils/helpers';
 import { compressImageToBase64 } from './utils/imageUtils';
@@ -20,6 +20,7 @@ import {
 } from './utils/pdfExports';
 
 import LoginScreen from './components/common/LoginScreen.jsx';
+import BottomNav from './components/common/BottomNav.jsx';
 import EditStudentModal from './components/modals/EditStudentModal.jsx';
 import AboutModal from './components/modals/AboutModal.jsx';
 
@@ -390,16 +391,14 @@ export default function App(){
   }
 
   function getHourDisplayInfo(dayOrder, hour, recordedSubjectName){
-    const dse = getDseForSlot(dayOrder, hour);
-    if(dse) return { label: dse, isDse: true };
     const recorded = (recordedSubjectName || '').trim();
-    if(recorded) return { label: recorded, isDse: false };
-    const scheduled = (timetable[dayOrder+'-'+hour] || '').trim();
-    if(scheduled) return { label: scheduled, isDse: false };
-    return { label: '—', isDse: false };
+    if(recorded) return { label: recorded };
+    const scheduled = (timetable[dayOrder + '-' + hour] || '').trim();
+    if(scheduled) return { label: scheduled };
+    return { label: '—' };
   }
 
-  /* Per-date, per-hour breakdown for one student (DSE + timetable fallback logic). */
+  /* Per-date, per-hour breakdown for one student (timetable fallback logic). */
   function getStudentDatewiseHourBreakdown(rollNo){
     const rollQ = normalizeRollNo(rollNo);
     if(!rollQ) return [];
@@ -408,10 +407,8 @@ export default function App(){
       const dayOrder = (dateEntry.rows[0] && dateEntry.rows[0].day_order) || currentDayOrder;
       const hourCells = HOURS.map(function(h){
         const row = dateEntry.rows.find(function(r){ return r.hour === h; });
-        const info = getHourDisplayInfo(dayOrder, h, row ? row.subject_name : '');
-        if(info.isDse) return { hour: h, status: 'dse' };
         if(!row) return { hour: h, status: 'blank' };
-        const isAbsent = (row.absent_rolls||[]).some(function(r){ return normalizeRollNo(r)===rollQ; });
+        const isAbsent = (row.absent_rolls || []).some(function(r){ return normalizeRollNo(r) === rollQ; });
         return { hour: h, status: isAbsent ? 'absent' : 'present' };
       });
       return { date: dateEntry.date, dayOrder: dayOrder, hourCells: hourCells };
@@ -455,14 +452,17 @@ export default function App(){
     history.forEach(function(row){
       const isAbsent = (row.absent_rolls||[]).some(function(r){ return normalizeRollNo(r)===rollQ; });
       if(!isAbsent) return;
-      if(!byDate[row.date]) byDate[row.date] = [];
-      byDate[row.date].push(row.hour);
+      if(!byDate[row.date]) byDate[row.date] = { dayOrder: row.day_order ?? null, hours: [] };
+      byDate[row.date].hours.push(row.hour);
+      if(row.day_order != null && byDate[row.date].dayOrder == null){
+        byDate[row.date].dayOrder = row.day_order;
+      }
     });
     return Object.keys(byDate)
       .sort(function(a,b){ return a<b ? 1 : -1; })
       .map(function(date){
-        const hoursAbsent = byDate[date].slice().sort(function(a,b){ return a-b; });
-        return { date: date, hoursAbsent: hoursAbsent, isFullDay: hoursAbsent.length >= HOURS.length };
+        const hoursAbsent = byDate[date].hours.slice().sort(function(a,b){ return a-b; });
+        return { date: date, dayOrder: byDate[date].dayOrder, hoursAbsent: hoursAbsent, isFullDay: hoursAbsent.length >= HOURS.length };
       });
   }
 
@@ -546,10 +546,10 @@ export default function App(){
   }
 
   /* Every saved row counts as one conducted hour. */
-  function getAttendancePercent(rollNo){
-    if(history.length===0) return null;
+  function getStudentAttendanceStats(rollNo){
+    if(history.length===0) return { conducted: 0, present: 0 };
     const rollQ = normalizeRollNo(rollNo);
-    if(!rollQ) return null;
+    if(!rollQ) return { conducted: 0, present: 0 };
     let conducted=0, present=0;
     history.forEach(function(row){
       conducted += 1;
@@ -557,6 +557,10 @@ export default function App(){
       const isAbsent = rolls.some(function(r){ return normalizeRollNo(r)===rollQ; });
       if(!isAbsent) present += 1;
     });
+    return { conducted, present };
+  }
+  function getAttendancePercent(rollNo){
+    const { conducted, present } = getStudentAttendanceStats(rollNo);
     if(conducted===0) return null;
     return Math.round((present/conducted)*1000)/10;
   }
@@ -613,7 +617,7 @@ export default function App(){
     setCurrentAdminRollNo('');
     setCurrentStudyRollNo('');
     setCurrentStudyIsAdmin(false);
-    setScanData(null); setScanDayOrder(null);
+    setScanData(null); setScanDayOrder(null); setDayOrderVal('');
     setSemesterResults([]); setSemesterList([]); setSelectedSemester(null);
     setView('landing');
     window.scrollTo(0,0);
@@ -691,6 +695,8 @@ export default function App(){
   const [scanBusy, setScanBusy] = useState(false);
   const [scanData, setScanData] = useState(null);       // { date, dayOrder, hours: { 1: { ids, unresolved, leftSkipped, isBlank }, ... } }
   const [scanDayOrder, setScanDayOrder] = useState(null); // day order read from the note (overrides today's on save)
+  const [dayOrderVal, setDayOrderVal] = useState('');
+  const effectiveDayOrder = Number(dayOrderVal || scanDayOrder || currentDayOrder);
 
   /* Loads one scanned hour into the grid and picks its timetable subject.
      `data` is passed explicitly right after scanning, because scanData state
@@ -706,7 +712,7 @@ export default function App(){
     setRollState(nextState);
     setHourVal(String(hour));
 
-    const dOrder = source.dayOrder || currentDayOrder;
+    const dOrder = source.dayOrder || effectiveDayOrder;
     const scheduled = (timetable[dOrder+'-'+hour] || '').trim();
     setSubjectVal(subjects.indexOf(scheduled) !== -1 ? scheduled : '');
   }
@@ -736,6 +742,7 @@ export default function App(){
 
       if(parsed.date) setDateVal(parsed.date);
       setScanDayOrder(parsed.dayOrder);
+      if(parsed.dayOrder) setDayOrderVal(String(parsed.dayOrder));
       setScanData(parsed);
 
       const firstHour = HOURS.find(function(h){ return hoursMap[h] && !hoursMap[h].isBlank; });
@@ -753,7 +760,7 @@ export default function App(){
     }
   }
 
-  function clearScan(){ setScanData(null); setScanDayOrder(null); }
+  function clearScan(){ setScanData(null); setScanDayOrder(null); setDayOrderVal(''); }
 
   const activeStudents = useMemo(function(){
     return studentDb.filter(function(s){ return s.name!=='XX' && leftIds.indexOf(s.id)===-1; });
@@ -816,7 +823,7 @@ export default function App(){
     const record = {
       date: dateVal,
       hour: hour,
-      day_order: scanDayOrder || currentDayOrder,
+      day_order: effectiveDayOrder,
       subject_name: subjectVal,
       class_name: className,
       absent_rolls: absentRolls,
@@ -899,15 +906,20 @@ export default function App(){
   const [searchRoll, setSearchRoll] = useState('');
   const [searchMobile, setSearchMobile] = useState('');
   const searchResults = useMemo(function(){
-    const rollQ = searchRoll.replace(/\D/g,'').trim();
+    const rawQ = searchRoll.trim().toLowerCase();
+    const digitsQ = searchRoll.replace(/\D/g,'').trim();
     const mobQ = searchMobile.replace(/\D/g,'').trim();
-    if(!rollQ && !mobQ) return null;
+    if(!rawQ && !mobQ) return null;
     return studentDb.filter(function(s){
       if(s.name==='XX') return false;
-      const rollMatch = rollQ ? s.rollNo.indexOf(rollQ)!==-1 : true;
-      const mobMatch = mobQ ? (s.studentMob.indexOf(mobQ)!==-1 || s.fatherMob.indexOf(mobQ)!==-1) : true;
-      if(rollQ && mobQ) return rollMatch && mobMatch;
-      return rollQ ? rollMatch : mobMatch;
+      const rollMatch = rawQ ? (
+        s.rollNo.toLowerCase().indexOf(rawQ)!==-1 ||
+        s.name.toLowerCase().indexOf(rawQ)!==-1 ||
+        (digitsQ && (s.studentMob.replace(/\D/g,'').indexOf(digitsQ)!==-1 || s.fatherMob.replace(/\D/g,'').indexOf(digitsQ)!==-1))
+      ) : true;
+      const mobMatch = mobQ ? (s.studentMob.replace(/\D/g,'').indexOf(mobQ)!==-1 || s.fatherMob.replace(/\D/g,'').indexOf(mobQ)!==-1) : true;
+      if(rawQ && mobQ) return rollMatch && mobMatch;
+      return rawQ ? rollMatch : mobMatch;
     });
   }, [searchRoll, searchMobile, studentDb]);
 
@@ -1394,6 +1406,103 @@ export default function App(){
     closeEditModal(); showToast('Student data updated');
   }
 
+  const todaySavedHours = useMemo(function(){
+    const today = todayISO();
+    const hrs = [];
+    history.forEach(function(r){
+      if(r.date === today && r.hour != null && hrs.indexOf(Number(r.hour)) === -1){
+        hrs.push(Number(r.hour));
+      }
+    });
+    return hrs;
+  }, [history]);
+
+  const homeStats = useMemo(function(){
+    const today = todayISO();
+    const todayRows = history.filter(function(r){ return r.date === today; });
+    const absentSet = new Set();
+    todayRows.forEach(function(r){
+      (r.absent_rolls || []).forEach(function(roll){ absentSet.add(roll); });
+    });
+
+    let overallPercent = null;
+    let attendedHours = 0;
+    let conductedHours = 0;
+
+    if(currentUser && currentUser.role === 'student'){
+      const st = getStudentAttendanceStats(currentUser.rollNo);
+      attendedHours = st.present;
+      conductedHours = st.conducted;
+      overallPercent = conductedHours > 0 ? Math.round((attendedHours / conductedHours) * 1000) / 10 : null;
+    } else if(history.length > 0){
+      let sumPresent = 0;
+      let sumActive = 0;
+      history.forEach(function(r){
+        if(r.total_active != null && r.total_present != null){
+          sumPresent += Number(r.total_present);
+          sumActive += Number(r.total_active);
+        }
+      });
+      attendedHours = sumPresent;
+      conductedHours = sumActive;
+      overallPercent = sumActive > 0 ? Math.round((sumPresent / sumActive) * 1000) / 10 : null;
+    }
+
+    return {
+      activeCount: activeStudents.length,
+      todaySavedCount: todaySavedHours.length,
+      todayAbsentCount: absentSet.size,
+      overallPercent,
+      attendedHours,
+      conductedHours
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, activeStudents, todaySavedHours, currentUser]);
+
+  const bottomNavActiveTab = (function(){
+    if(view === 'landing') return 'home';
+    if(view === 'database' || view === 'databaseLogin') return 'students';
+    if(view === 'daily' || view === 'dailyLogin') return 'mark';
+    if(view === 'myAttendance') return 'report';
+    if(view === 'adminDashboard' || view === 'adminLogin') return 'admin';
+    return 'home';
+  })();
+
+  function handleBottomNavSelect(tabId){
+    if(!currentUser) return;
+    const isAdmin = currentUser.role === 'admin';
+    switch(tabId){
+      case 'home':
+        goLanding();
+        break;
+      case 'students':
+        if(isAdmin || studentPermissions.studentDb) handleModuleClick('studentDb');
+        else goDatabaseLogin();
+        break;
+      case 'mark':
+        if(isAdmin || studentPermissions.attendanceReport) handleModuleClick('attendanceReport');
+        else goDailyLoginGate();
+        break;
+      case 'report':
+        handleModuleClick('myAttendance');
+        break;
+      case 'admin':
+        if(isAdmin || studentPermissions.adminSettings) handleModuleClick('adminSettings');
+        else goAdminLogin();
+        break;
+      default:
+        break;
+    }
+  }
+
+  function handleHomeQuickPdf(){
+    if(currentUser && currentUser.role === 'admin'){
+      handleExportPdf();
+    } else {
+      handleStudentSelfPdfDownload();
+    }
+  }
+
   /* =========================================================  RENDER  ========================================================= */
   const shakeCls = function(key){ return shakeKey[key] ? ' shake' : ''; };
 
@@ -1425,7 +1534,7 @@ export default function App(){
             </button>
           )}
           <div className="header-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l2.5 2.5L16 8.5" stroke="#04201b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="#04201b" strokeWidth="2.2"/></svg>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l2.5 2.5L16 8.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="#FFFFFF" strokeWidth="2.2"/></svg>
           </div>
           <div className="header-text">
             <h1>BCA App</h1>
@@ -1441,11 +1550,16 @@ export default function App(){
         {view==='landing' && (
           <Home
             currentUser={currentUser}
+            className={className}
             timetable={timetable}
             currentDayOrder={currentDayOrder}
             setCurrentDayOrder={setCurrentDayOrder}
             studentPermissions={studentPermissions}
+            homeStats={homeStats}
+            todaySavedHours={todaySavedHours}
             onModuleClick={handleModuleClick}
+            onQuickAction={handleBottomNavSelect}
+            onQuickDownloadPdf={handleHomeQuickPdf}
             onLogout={handleLogout}
           />
         )}
@@ -1513,6 +1627,9 @@ export default function App(){
         {view==='daily' && (
           <Attendance
             dateVal={dateVal} setDateVal={setDateVal}
+            dayOrderVal={dayOrderVal} setDayOrderVal={setDayOrderVal}
+            effectiveDayOrder={effectiveDayOrder}
+            timetable={timetable}
             hourVal={hourVal} setHourVal={setHourVal}
             subjectVal={subjectVal} setSubjectVal={setSubjectVal}
             subjects={subjects}
@@ -1601,6 +1718,7 @@ export default function App(){
             currentUser={currentUser}
             getStudentHistoryRows={getStudentHistoryRows}
             getAttendancePercent={getAttendancePercent}
+            studentAttendanceStats={getStudentAttendanceStats(currentUser.rollNo)}
             handleStudentSelfPdfDownload={handleStudentSelfPdfDownload}
             goLanding={goLanding}
           />
@@ -1673,6 +1791,8 @@ export default function App(){
       <div className={"toast"+(toast.show?' show':'')+(toast.error?' error':'')}>
         <span className="tdot"></span><span>{toast.msg}</span>
       </div>
+
+      <BottomNav activeTab={bottomNavActiveTab} onSelectTab={handleBottomNavSelect} />
     </div>
   );
 }

@@ -1,25 +1,57 @@
 /* File: src/pages/Database/Database.css */
 
+/* ===== SEARCH BAR ===== */
+.db-search-box{
+  position:relative;display:flex;align-items:center;
+}
+.db-search-icon{
+  position:absolute;left:14px;width:17px;height:17px;color:var(--text-dim);pointer-events:none;
+}
+.db-search-input{
+  width:100%;background:var(--panel);border:1px solid var(--panel-border);
+  border-radius:var(--radius-md);color:var(--text);font-size:14px;font-weight:600;
+  font-family:inherit;padding:13px 40px 13px 42px;min-height:48px;
+  box-shadow:var(--shadow-sm);
+  transition:border-color .18s var(--ease),box-shadow .18s var(--ease);
+}
+.db-search-input::placeholder{color:#9EA3B8;font-weight:500;}
+.db-search-input:focus{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(108,68,217,.14);
+}
+.db-clear-btn{
+  position:absolute;right:10px;width:26px;height:26px;border-radius:50%;
+  border:none;background:var(--accent-tint);color:var(--accent-dark);
+  font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+
 /* ===== STUDENT DATABASE SEARCH RESULTS ===== */
 .search-result-card{
-  background:var(--panel);border:1px solid var(--panel-border);box-shadow:none;
-  border-radius:var(--radius-md);padding:14px;margin-bottom:10px;animation:chipIn .18s var(--ease);
+  background:var(--panel);border:1px solid var(--panel-border);box-shadow:var(--shadow-sm);
+  border-radius:var(--radius-lg);padding:16px;margin-bottom:12px;animation:chipIn .18s var(--ease);
 }
-.search-result-card.left-status{background:rgba(255,77,77,.06);border-color:rgba(255,77,77,.25);}
-.src-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
-.src-name{font-size:15px;font-weight:700;color:var(--text);}
-.src-roll{font-size:12px;color:var(--text-dim);margin-top:1px;}
+.search-result-card.left-status{background:#FFF5F5;border-color:#FCA5A5;}
+.src-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+.src-identity{display:flex;align-items:center;gap:12px;min-width:0;}
+.src-avatar{
+  width:44px;height:44px;border-radius:14px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--accent-soft),var(--accent));
+  color:#FFFFFF;font-size:14px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+}
+.src-name{font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.src-roll{font-size:12px;font-weight:600;color:var(--accent);margin-top:2px;}
 .edit-student-btn{
-  flex:0 0 auto;min-height:30px;padding:0 13px;border-radius:var(--radius-sm);
-  font-size:12px;font-weight:700;cursor:pointer;border:1px solid rgba(83,189,235,.4);
-  background:rgba(83,189,235,.10);color:var(--tick);transition:background .15s var(--ease);
+  flex:0 0 auto;min-height:32px;padding:0 14px;border-radius:999px;
+  font-size:12px;font-weight:700;cursor:pointer;border:1px solid rgba(108,68,217,.18);
+  background:var(--accent-tint);color:var(--accent-dark);transition:background .15s var(--ease);
 }
-.edit-student-btn:hover{background:rgba(83,189,235,.22);}
+.edit-student-btn:hover{background:#DFD3FF;}
 
 /* attendance % chip used in student database results */
 .attendance-pct-chip{
   display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;
-  border-radius:999px;padding:3px 9px;background:rgba(0,168,132,.12);color:var(--accent);
-  border:1px solid rgba(0,168,132,.3);
+  border-radius:999px;padding:3px 9px;background:var(--accent-tint);color:var(--accent-dark);
+  border:1px solid rgba(108,68,217,.22);
 }
-.attendance-pct-chip.low{background:rgba(255,77,77,.12);color:var(--danger);border-color:rgba(255,77,77,.3);}
+.attendance-pct-chip.low{background:#FEECEC;color:var(--danger);border-color:#FCA5A5;}

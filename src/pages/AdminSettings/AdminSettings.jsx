@@ -1,10 +1,9 @@
 // File: src/pages/AdminSettings/AdminSettings.jsx
-import React from 'react';
 import AdminAccordionSection from '../../components/common/AdminAccordionSection';
 import RemoveBtn from '../../components/common/RemoveBtn';
 import ToggleSwitch from '../../components/common/ToggleSwitch';
 import TimetableWidget from '../../components/Timetable/TimetableWidget';
-import { APP_MODULES } from '../../utils/constants';
+import { APP_MODULES, DAY_ORDERS, HOURS } from '../../utils/constants';
 import { formatNiceDate, normalizeRollNo, maskDobValue } from '../../utils/helpers';
 import './AdminSettings.css';
 
@@ -59,10 +58,105 @@ export default function AdminSettings({
 }){
   return (
     <section className="view active">
-      <div className="landing-intro">
-        <p className="landing-eyebrow">Logged in as Roll No {currentAdminRollNo}</p>
-        <h2 className="landing-heading">Admin Dashboard</h2>
+      {/* Dark Admin Profile Hero Card */}
+      <div className="admin-hero-card">
+        <div className="admin-hero-top">
+          <div className="admin-hero-identity">
+            <span className="admin-hero-avatar">AD</span>
+            <div>
+              <h2 className="admin-hero-title">Admin Dashboard</h2>
+              <p className="admin-hero-sub">Roll No {currentAdminRollNo} · {className}</p>
+            </div>
+          </div>
+          <span className="admin-hero-badge">Admin</span>
+        </div>
+        <div className="admin-hero-stats">
+          <div className="admin-hero-stat">
+            <div className="admin-hero-stat-num">{studentDb.length - leftIds.length}</div>
+            <div className="admin-hero-stat-lbl">Active</div>
+          </div>
+          <div className="admin-hero-stat">
+            <div className="admin-hero-stat-num">Order {currentDayOrder}</div>
+            <div className="admin-hero-stat-lbl">Day Order</div>
+          </div>
+          <div className="admin-hero-stat">
+            <div className="admin-hero-stat-num">{subjects.length}</div>
+            <div className="admin-hero-stat-lbl">Subjects</div>
+          </div>
+        </div>
       </div>
+
+      {/* Quick Day Order & Timetable Slots Card */}
+      <section className="card">
+        <div className="card-title-row">
+          <h2 className="card-title">Day Order &amp; Timetable (Sem 4)</h2>
+          <span className="day-order-badge" style={{ marginLeft: 0 }}>Order {currentDayOrder}</span>
+        </div>
+        <div className="admin-do-pills">
+          {DAY_ORDERS.map(function(d){
+            return (
+              <button
+                key={d}
+                type="button"
+                className={'admin-do-pill' + (currentDayOrder === d ? ' active' : '')}
+                onClick={function(){ saveCurrentDayOrder(d); }}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+        <div className="admin-slot-list">
+          {HOURS.map(function(h){
+            const val = timetable[currentDayOrder + '-' + h] || '';
+            return (
+              <div key={h} className="admin-slot-row">
+                <span className="admin-slot-hour">H{h}</span>
+                <select
+                  className="admin-slot-select"
+                  aria-label={'Hour ' + h + ' subject'}
+                  value={val}
+                  onChange={function(e){ saveTimetableSlot(currentDayOrder, h, e.target.value); }}
+                >
+                  <option value="">— Free —</option>
+                  {subjects.map(function(s){
+                    return <option key={s} value={s}>{s}</option>;
+                  })}
+                </select>
+              </div>
+            );
+          })}
+        </div>
+        <div className="admin-quick-links">
+          <button
+            type="button"
+            className="admin-quick-link-btn"
+            onClick={function(){ if(activeAdminTab !== 'subjects') toggleAdminTab('subjects'); }}
+          >
+            Manage Subjects
+          </button>
+          <button
+            type="button"
+            className="admin-quick-link-btn"
+            onClick={function(){
+              if(groupedHistory[0]) handleExportPdfForDate(groupedHistory[0]);
+              else if(activeAdminTab !== 'history') toggleAdminTab('history');
+            }}
+          >
+            Export Master PDF
+          </button>
+          <button
+            type="button"
+            className="admin-quick-link-btn"
+            onClick={function(){
+              if(groupedHistory[0]) handleExportAbsenteesPdfForDate(groupedHistory[0]);
+              else if(activeAdminTab !== 'history') toggleAdminTab('history');
+            }}
+          >
+            Export Absentees PDF
+          </button>
+        </div>
+      </section>
 
       <AdminAccordionSection
         id="className"
@@ -278,7 +372,7 @@ export default function AdminSettings({
             const rows = getStudentHistoryRows(student.rollNo);
             const pct = getAttendancePercent(student.rollNo);
             return (
-              <div className="history-breakdown" style={{marginTop:12,borderTop:'1px solid var(--border)',paddingTop:10}}>
+              <div className="history-breakdown" style={{marginTop:12,borderTop:'1px solid var(--panel-border)',paddingTop:10}}>
                 <div className="result-row">
                   <span className="result-row-subject"><strong>{student.name}</strong> · {student.rollNo}</span>
                   <span className="result-row-marks">{pct!=null ? pct+'% attendance' : 'No data yet'}</span>

@@ -191,7 +191,6 @@ export function buildHistoryPdfHtml({ history, className, getDateAbsenteeBreakdo
    ========================================================= */
 export function buildStudentAttendancePdfHtml({ student, breakdown, pct, className }){
   function cellHtml(cell){
-    if(cell.status==='dse') return '<td style="text-align:center;color:#c2410c;font-weight:800;">DSE</td>';
     if(cell.status==='blank') return '<td style="text-align:center;color:#94a3b8;font-weight:600;">—</td>';
     if(cell.status==='absent') return '<td style="text-align:center;color:#dc2626;font-weight:800;">A</td>';
     return '<td style="text-align:center;color:#16a34a;font-weight:800;">P</td>';
@@ -291,26 +290,18 @@ function registerHourHeaderCellsHtml(ctx){
   const { entryDayOrder, hourSubjectMap, getHourDisplayInfo } = ctx;
   return HOURS.map(function(h){
     const info = getHourDisplayInfo(entryDayOrder, h, hourSubjectMap[h]);
-    const thStyle = info.isDse ? 'color:#c2410c;' : '';
-    const subStyle = info.isDse ? 'font-size:9px;font-weight:800;color:#c2410c;' : 'font-size:9px;font-weight:normal;color:#64748b;';
-    return '<th style="font-size:11px;'+thStyle+'">H'+h+'<br><span style="'+subStyle+'">'+escapeHtml(info.label)+'</span></th>';
+    return '<th style="font-size:11px;">H'+h+'<br><span style="font-size:9px;font-weight:normal;color:#64748b;">'+escapeHtml(info.label)+'</span></th>';
   }).join('');
 }
 
 function registerStudentRowHtml(student, index, ctx){
-  const { recordedHours, entryDayOrder, hourSubjectMap, hoursMap, getHourDisplayInfo } = ctx;
+  const { recordedHours, hourSubjectMap, hoursMap } = ctx;
 
   let tds = '<td class="num">'+(index + 1)+'</td>'
           + '<td>'+escapeHtml(student.rollNo)+'</td>'
           + '<td><b>'+escapeHtml(student.name)+'</b></td>';
 
   recordedHours.forEach(function(rh){
-    const info = getHourDisplayInfo(entryDayOrder, rh.hour, hourSubjectMap[rh.hour]);
-    if (info.isDse) {
-      tds += '<td style="text-align:center;color:#c2410c;font-weight:800;">DSE</td>';
-      return;
-    }
-
     if (!rh.isRecorded) {
       tds += '<td style="text-align:center;color:#94a3b8;font-weight:600;">—</td>';
       return;
