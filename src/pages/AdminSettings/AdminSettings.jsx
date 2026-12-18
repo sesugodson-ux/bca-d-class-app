@@ -1,5 +1,6 @@
 // File: src/pages/AdminSettings/AdminSettings.jsx
 import { useState } from 'react';
+import DisclaimerNote from '../../components/common/DisclaimerNote';
 import ProgressRing from '../../components/common/ProgressRing';
 import RemoveBtn from '../../components/common/RemoveBtn';
 import SemesterFilterBar from '../../components/common/SemesterFilterBar';
@@ -13,6 +14,7 @@ export default function AdminSettings({
   currentAdminRollNo,
   classStats = {},
   onOpenDailyAttendance,
+  onLogout,
   shakeCls,
   goLanding,
   className,
@@ -335,8 +337,12 @@ export default function AdminSettings({
           })}
         </div>
 
-        <button type="button" className="btn btn-secondary" onClick={goLanding}>Logout / Back to Home</button>
-        <p className="app-footer">App Created by: <strong>GODSON S</strong></p>
+        <div className="settings-footer-card">
+          <DisclaimerNote />
+          <p className="settings-created-by">Created by Godson</p>
+        </div>
+
+        <button type="button" className="btn btn-secondary" onClick={onLogout || goLanding}>Logout</button>
       </section>
     );
   }

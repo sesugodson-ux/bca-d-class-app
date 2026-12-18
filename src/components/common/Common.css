@@ -69,6 +69,17 @@
   color:var(--text);
   font-weight:700;
 }
+.settings-footer-card{
+  background:var(--panel);border:1px solid var(--panel-border);
+  border-radius:var(--radius-lg);padding:14px 16px;margin:18px 0 12px;
+  box-shadow:var(--shadow-sm);text-align:center;
+}
+.settings-footer-card .disclaimer-note{
+  border-top:none;margin-top:0;padding-top:0;
+}
+.settings-created-by{
+  margin:10px 0 0;font-size:12px;font-weight:700;color:var(--accent-dark);
+}
 
 /* ===== ToggleSwitch ===== */
 .ios-toggle{

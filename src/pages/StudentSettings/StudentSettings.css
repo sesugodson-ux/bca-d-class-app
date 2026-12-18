@@ -1,0 +1,55 @@
+/* File: src/pages/StudentSettings/StudentSettings.css */
+
+.st-profile-card{
+  background:linear-gradient(145deg,#181E38 0%,#262B52 58%,#3B2D73 100%);
+  color:#FFFFFF;border-radius:var(--radius-lg);padding:18px;margin-bottom:16px;
+  box-shadow:0 16px 32px -12px rgba(24,30,56,.38);
+}
+.st-profile-top{display:flex;align-items:center;gap:12px;}
+.st-profile-avatar{
+  width:48px;height:48px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(135deg,#9671F6,#6C44D9);
+  border:2px solid rgba(255,255,255,.28);
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:800;color:#FFFFFF;
+}
+.st-profile-name{font-size:16.5px;font-weight:800;margin:0;color:#FFFFFF;}
+.st-profile-sub{font-size:12px;color:#C8C2EC;margin:3px 0 0;}
+
+.st-do-pills{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px;
+}
+.st-do-pill{
+  padding:8px 4px;border-radius:var(--radius-sm);border:none;
+  background:var(--accent-tint);color:var(--accent-dark);
+  font-size:12.5px;font-weight:800;cursor:pointer;
+  transition:all .15s var(--ease);
+}
+.st-do-pill.active{
+  background:var(--accent);color:#FFFFFF;
+  box-shadow:0 6px 14px -4px rgba(108,68,217,.45);
+}
+
+.st-tt-list{display:flex;flex-direction:column;gap:8px;}
+.st-tt-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--panel-soft);border:1px solid var(--panel-border);
+  border-radius:var(--radius-sm);padding:10px 12px;
+}
+.st-tt-left{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.st-tt-hour{font-size:11px;font-weight:700;color:var(--accent);}
+.st-tt-subject{font-size:13.5px;font-weight:700;color:var(--text);}
+
+.st-all-days{display:flex;flex-direction:column;gap:12px;}
+.st-day-block{
+  background:var(--panel-soft);border:1px solid var(--panel-border);
+  border-radius:var(--radius-md);padding:12px;
+}
+.st-day-title{font-size:12.5px;font-weight:800;color:var(--accent-dark);margin-bottom:8px;}
+.st-day-row{
+  display:flex;justify-content:space-between;gap:10px;padding:5px 0;
+  border-bottom:1px solid rgba(108,68,217,.08);font-size:12.5px;
+}
+.st-day-row:last-child{border-bottom:none;padding-bottom:0;}
+.st-day-hr{font-weight:800;color:var(--accent);flex:0 0 auto;}
+.st-day-sub{font-weight:600;color:var(--text);text-align:right;}
