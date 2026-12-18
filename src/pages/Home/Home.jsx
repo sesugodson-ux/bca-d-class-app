@@ -11,6 +11,10 @@ function greetingForHour(){
   return 'Good Evening,';
 }
 
+function toTitleCase(str){
+  return String(str || '').trim().toLowerCase().replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+}
+
 function initialsFor(name){
   const parts = String(name || 'BC').trim().split(/\s+/).filter(Boolean);
   if(parts.length === 0) return 'BC';
@@ -22,6 +26,7 @@ const HOUR_BAR_COLORS = ['#6C44D9', '#16A34A', '#D97706', '#DB2777', '#2563EB'];
 
 export default function Home({
   currentUser,
+  adminName = '',
   className = 'II BCA D',
   timetable,
   currentDayOrder,
@@ -34,7 +39,11 @@ export default function Home({
   onLogout
 }){
   const isAdmin = currentUser.role === 'admin';
-  const displayName = currentUser.name || currentUser.rollNo || 'Admin';
+  const cleanAdminName = (adminName || '').trim();
+  const hasAdminName = isAdmin && cleanAdminName !== '' && cleanAdminName !== 'XX';
+  const displayName = isAdmin
+    ? (hasAdminName ? toTitleCase(cleanAdminName) : 'Admin')
+    : toTitleCase(currentUser.name || currentUser.rollNo || 'Student');
   const pct = homeStats.overallPercent;
   const savedSet = new Set(todaySavedHours);
 
@@ -52,7 +61,10 @@ export default function Home({
       <div className="home-greeting-row">
         <div>
           <p className="home-greeting-sub">{greetingForHour()}</p>
-          <h2 className="home-greeting-name">{displayName} 👋</h2>
+          <div className="home-greeting-name-row">
+            <h2 className="home-greeting-name">{displayName} 👋</h2>
+            {hasAdminName && <span className="home-admin-badge">Admin</span>}
+          </div>
           <span className="home-class-pill">
             <span className="home-class-dot"></span>
             {className} • Day Order {currentDayOrder}

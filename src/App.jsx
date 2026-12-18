@@ -1514,6 +1514,14 @@ export default function App(){
     }
   }
 
+  const adminLookupRoll = currentAdminRollNo || (currentUser && currentUser.role === 'admin' ? currentUser.rollNo : '');
+  const currentAdminStudent = adminLookupRoll
+    ? studentDb.find(function(s){
+        return normalizeRollNo(s.rollNo) === normalizeRollNo(adminLookupRoll);
+      })
+    : null;
+  const currentAdminName = currentAdminStudent ? currentAdminStudent.name : '';
+
   /* =========================================================  RENDER  ========================================================= */
   const shakeCls = function(key){ return shakeKey[key] ? ' shake' : ''; };
 
@@ -1561,6 +1569,7 @@ export default function App(){
         {view==='landing' && (
           <Home
             currentUser={currentUser}
+            adminName={currentAdminName}
             className={className}
             timetable={timetable}
             currentDayOrder={currentDayOrder}
