@@ -1,6 +1,7 @@
 // File: src/pages/AdminSettings/AdminSettings.jsx
 import AdminAccordionSection from '../../components/common/AdminAccordionSection';
 import RemoveBtn from '../../components/common/RemoveBtn';
+import SemesterFilterBar from '../../components/common/SemesterFilterBar';
 import ToggleSwitch from '../../components/common/ToggleSwitch';
 import TimetableWidget from '../../components/Timetable/TimetableWidget';
 import { APP_MODULES, DAY_ORDERS, HOURS } from '../../utils/constants';
@@ -36,6 +37,8 @@ export default function AdminSettings({
   studentPermissions,
   updateStudentPermission,
   studentDb,
+  attendanceSemester = '4th Semester',
+  setAttendanceSemester,
   historySearchRoll, setHistorySearchRoll,
   getStudentHistoryRows,
   getAttendancePercent,
@@ -353,6 +356,9 @@ export default function AdminSettings({
         }
       >
         <div className="history-search-panel">
+          {setAttendanceSemester && (
+            <SemesterFilterBar value={attendanceSemester} onChange={setAttendanceSemester} />
+          )}
           <div>
             <button type="button" className="link-btn" onClick={handleExportPdf}>Export PDF</button>
           </div>

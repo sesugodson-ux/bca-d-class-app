@@ -59,6 +59,7 @@ export default function App(){
   function handleLogout(){
     try{ localStorage.removeItem(LS_USER); }catch(e){ console.error(e); }
     setCurrentUser(null);
+    setAttendanceSemester('4th Semester');
     goLanding();
   }
 
@@ -402,7 +403,7 @@ export default function App(){
   function getStudentDatewiseHourBreakdown(rollNo){
     const rollQ = normalizeRollNo(rollNo);
     if(!rollQ) return [];
-    const grouped = groupHistoryByDate(history);
+    const grouped = groupHistoryByDate(filteredHistory);
     const withCells = grouped.map(function(dateEntry){
       const dayOrder = (dateEntry.rows[0] && dateEntry.rows[0].day_order) || currentDayOrder;
       const hourCells = HOURS.map(function(h){
@@ -420,6 +421,7 @@ export default function App(){
 
   /* ---------- attendance history (row-per-hour, grouped by date for display) ---------- */
   const [history, setHistory] = useState([]);
+  const [attendanceSemester, setAttendanceSemester] = useState('4th Semester');
   const [expandedHistoryDate, setExpandedHistoryDate] = useState(null);
   const fetchHistory = useCallback(async function(){
     try{
@@ -432,6 +434,14 @@ export default function App(){
       setHistory(data||[]);
     }catch(e){ console.error(e); }
   }, []);
+  function rowSemester(row){
+    if(row && row.semester) return row.semester;
+    return (row && row.date && row.date < '2026-11-01') ? '3rd Semester' : '4th Semester';
+  }
+  const filteredHistory = useMemo(function(){
+    if(attendanceSemester === 'All') return history;
+    return history.filter(function(row){ return rowSemester(row) === attendanceSemester; });
+  }, [history, attendanceSemester]);
   function toggleHistoryExpand(date){
     setExpandedHistoryDate(function(cur){ return cur === date ? null : date; });
   }
@@ -440,7 +450,7 @@ export default function App(){
     setExpandedHistoryHours(function(s){ return { ...s, [key]: !s[key] }; });
   }
 
-  const groupedHistory = useMemo(function(){ return groupHistoryByDate(history); }, [history]);
+  const groupedHistory = useMemo(function(){ return groupHistoryByDate(filteredHistory); }, [filteredHistory]);
 
   /* ---------- student-specific attendance history search (Admin Dashboard) ---------- */
   const [historySearchRoll, setHistorySearchRoll] = useState('');
@@ -449,7 +459,7 @@ export default function App(){
     const rollQ = normalizeRollNo(rollNo);
     if(!rollQ) return [];
     const byDate = {};
-    history.forEach(function(row){
+    filteredHistory.forEach(function(row){
       const isAbsent = (row.absent_rolls||[]).some(function(r){ return normalizeRollNo(r)===rollQ; });
       if(!isAbsent) return;
       if(!byDate[row.date]) byDate[row.date] = { dayOrder: row.day_order ?? null, hours: [] };
@@ -547,11 +557,11 @@ export default function App(){
 
   /* Every saved row counts as one conducted hour. */
   function getStudentAttendanceStats(rollNo){
-    if(history.length===0) return { conducted: 0, present: 0 };
+    if(filteredHistory.length===0) return { conducted: 0, present: 0 };
     const rollQ = normalizeRollNo(rollNo);
     if(!rollQ) return { conducted: 0, present: 0 };
     let conducted=0, present=0;
-    history.forEach(function(row){
+    filteredHistory.forEach(function(row){
       conducted += 1;
       const rolls = row.absent_rolls || [];
       const isAbsent = rolls.some(function(r){ return normalizeRollNo(r)===rollQ; });
@@ -824,6 +834,7 @@ export default function App(){
       date: dateVal,
       hour: hour,
       day_order: effectiveDayOrder,
+      semester: dateVal < '2026-11-01' ? '3rd Semester' : '4th Semester',
       subject_name: subjectVal,
       class_name: className,
       absent_rolls: absentRolls,
@@ -1257,8 +1268,8 @@ export default function App(){
 
   /* ---- Global CSV export (grouped by date) ---- */
   function handleExportCsv(){
-    if(history.length===0){ showToast('No history to export', true); return; }
-    const grouped = groupHistoryByDate(history);
+    if(filteredHistory.length===0){ showToast('No history to export', true); return; }
+    const grouped = groupHistoryByDate(filteredHistory);
     const headers = ['Date','Class','Hours With Absentees','Total Strength','Absent Count','Present Count'];
     const rows = [headers.map(escapeCsv).join(',')];
     grouped.forEach(function(dateEntry){
@@ -1288,8 +1299,8 @@ export default function App(){
 
   /* ---- PDF exports (HTML builders live in utils/pdfExports.js) ---- */
   function handleExportPdf(){
-    if(history.length===0){ showToast('No history to export', true); return; }
-    const printHtml = buildHistoryPdfHtml({ history, className, getDateAbsenteeBreakdown });
+    if(filteredHistory.length===0){ showToast('No history to export', true); return; }
+    const printHtml = buildHistoryPdfHtml({ history: filteredHistory, className, getDateAbsenteeBreakdown });
     if(openPrintWindow(printHtml, showToast)){
       showToast('Opening print dialog — choose "Save as PDF"');
     }
@@ -1434,10 +1445,10 @@ export default function App(){
       attendedHours = st.present;
       conductedHours = st.conducted;
       overallPercent = conductedHours > 0 ? Math.round((attendedHours / conductedHours) * 1000) / 10 : null;
-    } else if(history.length > 0){
+    } else if(filteredHistory.length > 0){
       let sumPresent = 0;
       let sumActive = 0;
-      history.forEach(function(r){
+      filteredHistory.forEach(function(r){
         if(r.total_active != null && r.total_present != null){
           sumPresent += Number(r.total_present);
           sumActive += Number(r.total_active);
@@ -1457,7 +1468,7 @@ export default function App(){
       conductedHours
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history, activeStudents, todaySavedHours, currentUser]);
+  }, [history, filteredHistory, activeStudents, todaySavedHours, currentUser]);
 
   const bottomNavActiveTab = (function(){
     if(view === 'landing') return 'home';
@@ -1716,6 +1727,8 @@ export default function App(){
         {view==='myAttendance' && (
           <MyAttendance
             currentUser={currentUser}
+            attendanceSemester={attendanceSemester}
+            setAttendanceSemester={setAttendanceSemester}
             getStudentHistoryRows={getStudentHistoryRows}
             getAttendancePercent={getAttendancePercent}
             studentAttendanceStats={getStudentAttendanceStats(currentUser.rollNo)}
@@ -1754,6 +1767,8 @@ export default function App(){
             studentPermissions={studentPermissions}
             updateStudentPermission={updateStudentPermission}
             studentDb={studentDb}
+            attendanceSemester={attendanceSemester}
+            setAttendanceSemester={setAttendanceSemester}
             historySearchRoll={historySearchRoll} setHistorySearchRoll={setHistorySearchRoll}
             getStudentHistoryRows={getStudentHistoryRows}
             getAttendancePercent={getAttendancePercent}

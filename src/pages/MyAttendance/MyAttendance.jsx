@@ -1,6 +1,7 @@
 // File: src/pages/MyAttendance/MyAttendance.jsx
 import { useState, useMemo } from 'react';
 import ProgressRing from '../../components/common/ProgressRing';
+import SemesterFilterBar from '../../components/common/SemesterFilterBar';
 import { HOURS } from '../../utils/constants';
 import { formatNiceDate, todayISO } from '../../utils/helpers';
 import './MyAttendance.css';
@@ -9,6 +10,8 @@ const FILTERS = ['All', 'This Week', 'This Month'];
 
 export default function MyAttendance({
   currentUser,
+  attendanceSemester = '4th Semester',
+  setAttendanceSemester,
   getStudentHistoryRows,
   getAttendancePercent,
   studentAttendanceStats = {},
@@ -52,6 +55,11 @@ export default function MyAttendance({
         </button>
       </div>
 
+      {/* Semester Filter Pill Bar */}
+      {setAttendanceSemester && (
+        <SemesterFilterBar value={attendanceSemester} onChange={setAttendanceSemester} />
+      )}
+
       {/* Horizontal Filter Chips */}
       <div className="report-filter-row" role="tablist" aria-label="Filter absences">
         {FILTERS.map(function(tab){
@@ -83,8 +91,8 @@ export default function MyAttendance({
           <div className="report-ring-title">Overall Attendance</div>
           <p className="report-ring-sub">
             {studentAttendanceStats.conducted > 0
-              ? `${studentAttendanceStats.present} present of ${studentAttendanceStats.conducted} conducted hours.`
-              : 'Overall attendance across all saved reports.'}
+              ? `${attendanceSemester} · ${studentAttendanceStats.present} present of ${studentAttendanceStats.conducted} conducted hours.`
+              : `No saved reports for ${attendanceSemester}.`}
           </p>
         </div>
       </section>
