@@ -455,11 +455,12 @@ export default function App(){
   /* ---------- student-specific attendance history search (Admin Dashboard) ---------- */
   const [historySearchRoll, setHistorySearchRoll] = useState('');
 
-  function getStudentHistoryRows(rollNo){
+  function getStudentHistoryRows(rollNo, sourceRows){
+    const rowsToUse = sourceRows || filteredHistory;
     const rollQ = normalizeRollNo(rollNo);
     if(!rollQ) return [];
     const byDate = {};
-    filteredHistory.forEach(function(row){
+    rowsToUse.forEach(function(row){
       const isAbsent = (row.absent_rolls||[]).some(function(r){ return normalizeRollNo(r)===rollQ; });
       if(!isAbsent) return;
       if(!byDate[row.date]) byDate[row.date] = { dayOrder: row.day_order ?? null, hours: [] };
@@ -556,12 +557,13 @@ export default function App(){
   }
 
   /* Every saved row counts as one conducted hour. */
-  function getStudentAttendanceStats(rollNo){
-    if(filteredHistory.length===0) return { conducted: 0, present: 0 };
+  function getStudentAttendanceStats(rollNo, sourceRows){
+    const rowsToUse = sourceRows || filteredHistory;
+    if(rowsToUse.length===0) return { conducted: 0, present: 0 };
     const rollQ = normalizeRollNo(rollNo);
     if(!rollQ) return { conducted: 0, present: 0 };
     let conducted=0, present=0;
-    filteredHistory.forEach(function(row){
+    rowsToUse.forEach(function(row){
       conducted += 1;
       const rolls = row.absent_rolls || [];
       const isAbsent = rolls.some(function(r){ return normalizeRollNo(r)===rollQ; });
@@ -1300,7 +1302,7 @@ export default function App(){
   /* ---- PDF exports (HTML builders live in utils/pdfExports.js) ---- */
   function handleExportPdf(){
     if(filteredHistory.length===0){ showToast('No history to export', true); return; }
-    const printHtml = buildHistoryPdfHtml({ history: filteredHistory, className, getDateAbsenteeBreakdown });
+    const printHtml = buildHistoryPdfHtml({ history: filteredHistory, className, getDateAbsenteeBreakdown, currentDayOrder });
     if(openPrintWindow(printHtml, showToast)){
       showToast('Opening print dialog — choose "Save as PDF"');
     }
@@ -1325,7 +1327,7 @@ export default function App(){
   function handleExportHourPdf(entry, hour){
     const hourRow = entry.rows.find(function(r){ return r.hour === hour; });
     if(!hourRow){ showToast('No data recorded for this hour', true); return; }
-    const printHtml = buildHourPdfHtml({ entry, hour, hourRow, studentDb, className });
+    const printHtml = buildHourPdfHtml({ entry, hour, hourRow, studentDb, className, currentDayOrder });
     if(openPrintWindow(printHtml, showToast)){
       showToast('Opening print dialog — choose "Save as PDF"');
     }
@@ -1428,7 +1430,28 @@ export default function App(){
     return hrs;
   }, [history]);
 
-  const homeStats = useMemo(function(){
+  const personalHomeStats = useMemo(function(){
+    const userRoll = currentAdminRollNo || (currentUser && currentUser.rollNo) || '';
+    const sem4Rows = history.filter(function(r){ return rowSemester(r) === '4th Semester'; });
+    const stats = getStudentAttendanceStats(userRoll, sem4Rows);
+    const missedDays = getStudentHistoryRows(userRoll, sem4Rows).length;
+    const absentHours = Math.max(stats.conducted - stats.present, 0);
+    const overallPercent = stats.conducted > 0
+      ? Math.round((stats.present / stats.conducted) * 1000) / 10
+      : null;
+
+    return {
+      rollNo: userRoll,
+      overallPercent,
+      presentHours: stats.present,
+      absentHours,
+      conductedHours: stats.conducted,
+      missedDays
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, currentUser, currentAdminRollNo]);
+
+  const classStats = useMemo(function(){
     const today = todayISO();
     const todayRows = history.filter(function(r){ return r.date === today; });
     const absentSet = new Set();
@@ -1436,39 +1459,30 @@ export default function App(){
       (r.absent_rolls || []).forEach(function(roll){ absentSet.add(roll); });
     });
 
-    let overallPercent = null;
-    let attendedHours = 0;
-    let conductedHours = 0;
+    const sem4Rows = history.filter(function(r){
+      return rowSemester(r) === '4th Semester';
+    });
 
-    if(currentUser && currentUser.role === 'student'){
-      const st = getStudentAttendanceStats(currentUser.rollNo);
-      attendedHours = st.present;
-      conductedHours = st.conducted;
-      overallPercent = conductedHours > 0 ? Math.round((attendedHours / conductedHours) * 1000) / 10 : null;
-    } else if(filteredHistory.length > 0){
-      let sumPresent = 0;
-      let sumActive = 0;
-      filteredHistory.forEach(function(r){
-        if(r.total_active != null && r.total_present != null){
-          sumPresent += Number(r.total_present);
-          sumActive += Number(r.total_active);
-        }
-      });
-      attendedHours = sumPresent;
-      conductedHours = sumActive;
-      overallPercent = sumActive > 0 ? Math.round((sumPresent / sumActive) * 1000) / 10 : null;
-    }
+    let sumPresent = 0;
+    let sumActive = 0;
+    sem4Rows.forEach(function(r){
+      if(r.total_active != null && r.total_present != null){
+        sumPresent += Number(r.total_present);
+        sumActive += Number(r.total_active);
+      }
+    });
+    const overallPercent = sumActive > 0 ? Math.round((sumPresent / sumActive) * 1000) / 10 : null;
 
     return {
       activeCount: activeStudents.length,
       todaySavedCount: todaySavedHours.length,
       todayAbsentCount: absentSet.size,
       overallPercent,
-      attendedHours,
-      conductedHours
+      attendedHours: sumPresent,
+      conductedHours: sumActive
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history, filteredHistory, activeStudents, todaySavedHours, currentUser]);
+  }, [history, activeStudents, todaySavedHours]);
 
   const bottomNavActiveTab = (function(){
     if(view === 'landing') return 'home';
@@ -1503,14 +1517,6 @@ export default function App(){
         break;
       default:
         break;
-    }
-  }
-
-  function handleHomeQuickPdf(){
-    if(currentUser && currentUser.role === 'admin'){
-      handleExportPdf();
-    } else {
-      handleStudentSelfPdfDownload();
     }
   }
 
@@ -1569,17 +1575,16 @@ export default function App(){
         {view==='landing' && (
           <Home
             currentUser={currentUser}
-            adminName={currentAdminName}
+            userDisplayName={currentAdminName || (currentUser && currentUser.name !== 'Admin' ? currentUser.name : '')}
             className={className}
             timetable={timetable}
             currentDayOrder={currentDayOrder}
-            setCurrentDayOrder={setCurrentDayOrder}
             studentPermissions={studentPermissions}
-            homeStats={homeStats}
+            personalStats={personalHomeStats}
             todaySavedHours={todaySavedHours}
             onModuleClick={handleModuleClick}
-            onQuickAction={handleBottomNavSelect}
-            onQuickDownloadPdf={handleHomeQuickPdf}
+            onOpenMyAttendanceSem4={function(){ setAttendanceSemester('4th Semester'); handleModuleClick('myAttendance'); }}
+            onQuickDownloadPdf={handleStudentSelfPdfDownload}
             onLogout={handleLogout}
           />
         )}
@@ -1748,7 +1753,9 @@ export default function App(){
 
         {view==='adminDashboard' && (
           <AdminSettings
-            currentAdminRollNo={currentAdminRollNo}
+            currentAdminRollNo={currentAdminRollNo || (currentUser && currentUser.rollNo) || ''}
+            classStats={classStats}
+            onOpenDailyAttendance={function(){ handleModuleClick('attendanceReport'); }}
             shakeCls={shakeCls}
             goLanding={goLanding}
             activeAdminTab={activeAdminTab}

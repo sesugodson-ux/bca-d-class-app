@@ -1,6 +1,6 @@
 // File: src/utils/pdfExports.js
 import { HOURS } from './constants';
-import { escapeHtml, formatNiceDate, numericRollCompare, groupHistoryByDate } from './helpers';
+import { escapeHtml, numericRollCompare, groupHistoryByDate } from './helpers';
 
 /* =========================================================
    PDF / print exports
@@ -31,6 +31,24 @@ export function openPrintWindow(printHtml, showToast){
 
 /* ---------- shared print chrome (identical across all reports) ---------- */
 const PRINT_FOOTER_HTML = '<div class="footer">BCA Class Portal Record · Student-managed internal utility report. May contain minor discrepancies compared to official college portals.</div>';
+
+function formatDateWithDay(isoStr){
+  if(!isoStr) return '—';
+  const parts = String(isoStr).split('-');
+  if(parts.length !== 3) return isoStr;
+  const y = parseInt(parts[0], 10), m = parseInt(parts[1], 10), d = parseInt(parts[2], 10);
+  const dt = new Date(y, m - 1, d);
+  if(isNaN(dt.getTime())) return isoStr;
+  const shortDate = dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const weekday = dt.toLocaleDateString('en-IN', { weekday: 'long' });
+  return `${shortDate} (${weekday})`;
+}
+
+function formatDateDayAndOrder(isoStr, dayOrder){
+  const datePart = formatDateWithDay(isoStr);
+  if(dayOrder != null && dayOrder !== '') return `${datePart} • Day Order ${dayOrder}`;
+  return datePart;
+}
 
 function printHeaderHtml(reportTitle){
   return '<div class="header">'
@@ -126,7 +144,7 @@ const UNIFIED_PRINT_STYLE = '*{box-sizing:border-box;}'
 /* =========================================================
    1. Global attendance-history report (all saved dates)
    ========================================================= */
-export function buildHistoryPdfHtml({ history, className, getDateAbsenteeBreakdown }){
+export function buildHistoryPdfHtml({ history, className, getDateAbsenteeBreakdown, currentDayOrder }){
   const grouped = groupHistoryByDate(history);
 
   function absentCount(dateRows){
@@ -152,9 +170,10 @@ export function buildHistoryPdfHtml({ history, className, getDateAbsenteeBreakdo
     const pc = presentCount(dateEntry);
     const pillCls = ac===0 ? 'pill-present' : (fullDay>0 ? 'pill-absent' : 'pill-partial');
     const pillLabel = ac===0 ? 'All Present' : (fullDay>0 ? fullDay+' Full-Day Absent' : 'Partial Absences');
+    const entryDayOrder = (dateEntry.rows && dateEntry.rows[0] && dateEntry.rows[0].day_order) || dateEntry.day_order || currentDayOrder;
     return (
       '<tr>'
-      + '<td>'+escapeHtml(formatNiceDate(dateEntry.date))+'</td>'
+      + '<td>'+escapeHtml(formatDateDayAndOrder(dateEntry.date, entryDayOrder))+'</td>'
       + '<td>'+escapeHtml(dateEntry.class_name||className)+'</td>'
       + '<td>'+escapeHtml(subjectOrHoursLabel(dateEntry.rows))+'</td>'
       + '<td class="num">'+escapeHtml(dateEntry.total_active!=null?dateEntry.total_active:'—')+'</td>'
@@ -199,7 +218,7 @@ export function buildStudentAttendancePdfHtml({ student, breakdown, pct, classNa
   const rowsHtml = breakdown.length===0
     ? '<tr><td colspan="7" style="text-align:center;color:#666;padding:12px;">No attendance recorded yet.</td></tr>'
     : breakdown.map(function(entry){
-        let tds = '<td>'+escapeHtml(formatNiceDate(entry.date))+'</td>'
+        let tds = '<td>'+escapeHtml(formatDateDayAndOrder(entry.date, entry.dayOrder))+'</td>'
                 + '<td class="num">'+escapeHtml(entry.dayOrder)+'</td>';
         entry.hourCells.forEach(function(c){ tds += cellHtml(c); });
         return '<tr>'+tds+'</tr>';
@@ -231,7 +250,7 @@ export function buildStudentAttendancePdfHtml({ student, breakdown, pct, classNa
    3. Single-hour report
       (App.jsx finds `hourRow` and shows the "no data" toast if missing.)
    ========================================================= */
-export function buildHourPdfHtml({ entry, hour, hourRow, studentDb, className }){
+export function buildHourPdfHtml({ entry, hour, hourRow, studentDb, className, currentDayOrder }){
   const absentRolls = (hourRow.absent_rolls || []).slice();
   const rowsHtml = absentRolls.length===0
     ? '<tr><td colspan="2" style="text-align:center;color:#666;padding:12px;">No absentees recorded for this hour.</td></tr>'
@@ -246,12 +265,13 @@ export function buildHourPdfHtml({ entry, hour, hourRow, studentDb, className })
       }).join('');
 
   const generatedOn = new Date().toLocaleString('en-IN',{ dateStyle:'medium', timeStyle:'short' });
+  const entryDayOrder = (hourRow && hourRow.day_order) || (entry.rows && entry.rows[0] && entry.rows[0].day_order) || entry.day_order || currentDayOrder;
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8" />'
     + '<title>Hour Attendance Report — Hour '+hour+'</title>'
     + '<style>'+HOUR_PRINT_STYLE+'</style></head><body>'
     + printHeaderHtml('Attendance Report — Hour '+hour)
-    + '<div class="meta"><span>Class: <b>'+escapeHtml(entry.class_name||className)+'</b></span><span>Date: '+escapeHtml(formatNiceDate(entry.date))+'</span><span>Generated: '+escapeHtml(generatedOn)+'</span></div>'
+    + '<div class="meta"><span>Class: <b>'+escapeHtml(entry.class_name||className)+'</b></span><span>Date: <b>'+escapeHtml(formatDateDayAndOrder(entry.date, entryDayOrder))+'</b></span><span>Generated: '+escapeHtml(generatedOn)+'</span></div>'
     + '<table><thead><tr><th>Roll No</th><th>Student Name</th></tr></thead>'
     + '<tbody>'+rowsHtml+'</tbody></table>'
     + PRINT_FOOTER_HTML
@@ -329,13 +349,13 @@ function registerStudentRowHtml(student, index, ctx){
 
 function registerDocumentHtml({ docTitle, reportTitle, entry, className, entryDayOrder, headerCells, rowsHtml }){
   const generatedOn = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-  const niceDate = formatNiceDate(entry.date);
+  const dateHeader = formatDateDayAndOrder(entry.date, entryDayOrder);
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8" />'
     + '<title>' + docTitle + '</title>'
     + '<style>' + UNIFIED_PRINT_STYLE + '</style></head><body>'
     + printHeaderHtml(reportTitle)
-    + '<div class="meta"><span>Class: <b>' + escapeHtml(entry.class_name || className) + '</b> · Date: <b>' + escapeHtml(niceDate) + '</b> · Day Order: <b>' + escapeHtml(entryDayOrder) + '</b></span><span>Generated: ' + escapeHtml(generatedOn) + '</span></div>'
+    + '<div class="meta"><span>Class: <b>' + escapeHtml(entry.class_name || className) + '</b> · <b>' + escapeHtml(dateHeader) + '</b></span><span>Generated: ' + escapeHtml(generatedOn) + '</span></div>'
     + '<table><thead><tr>'
     + '<th>#</th><th>Roll Number</th><th>Student Name</th>'
     + headerCells

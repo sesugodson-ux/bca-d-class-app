@@ -52,6 +52,13 @@ export const DEFAULT_STUDENT_PERMISSIONS = {
 
 export const DAY_ORDERS = [1,2,3,4,5,6];
 export const HOURS = [1,2,3,4,5];
+export const HOUR_TIMINGS = [
+  { hour: 1, start: '13:30', end: '14:25', label: '1:30 – 2:25 PM' },
+  { hour: 2, start: '14:25', end: '15:20', label: '2:25 – 3:20 PM' },
+  { hour: 3, start: '15:20', end: '16:15', label: '3:20 – 4:15 PM' },
+  { hour: 4, start: '16:30', end: '17:20', label: '4:30 – 5:20 PM' },
+  { hour: 5, start: '17:20', end: '18:10', label: '5:20 – 6:10 PM' }
+];
 export const PART_ONE_OPTIONS = ["Tamil","French","Hindi","Sanskrit","Telugu"];
 
 export const STUDY_TABLE = 'study_materials';
