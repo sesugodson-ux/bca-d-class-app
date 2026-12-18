@@ -1545,7 +1545,7 @@ export default function App(){
             </button>
           )}
           <div className="header-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l2.5 2.5L16 8.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="#FFFFFF" strokeWidth="2.2"/></svg>
+            <img src="/app-logo.png" alt="BCA App Logo" />
           </div>
           <div className="header-text">
             <h1>BCA App</h1>

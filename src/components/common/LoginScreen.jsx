@@ -14,11 +14,8 @@ export default function LoginScreen({ roll, dob, busy, error, onRollChange, onDo
     <div className="app" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <header className="app-header" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--panel-border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: 40, height: 40, background: 'linear-gradient(135deg, var(--accent-soft), var(--accent))', borderRadius: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', boxShadow: '0 6px 16px -4px rgba(108, 68, 217, 0.42)' }}>
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <polyline points="9 11 12 14 16 9"></polyline>
-            </svg>
+          <div className="header-icon">
+            <img src="/app-logo.png" alt="BCA App Logo" />
           </div>
           <h1 style={{ fontSize: '19px', fontWeight: 800, margin: 0, color: 'var(--text)' }}>BCA App</h1>
         </div>
