@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import StatBox from '../../components/common/StatBox';
 import { HOURS, DAY_ORDERS } from '../../utils/constants';
-import { languageBadgeFor } from '../../utils/helpers';
+import { formatNiceDate, languageBadgeFor } from '../../utils/helpers';
 import ScanAttendanceCard from './ScanAttendanceCard';
 import './Attendance.css';
 
@@ -23,6 +23,7 @@ export default function Attendance({
   summary,
   buildRawMessage,
   sendBusy,
+  validateBeforeSend,
   handleSend,
   handleCopy,
   scanBusy, scanData, scanDayOrder,
@@ -34,7 +35,21 @@ export default function Attendance({
   }
 
   const [activePicker, setActivePicker] = useState(null); // null | 'dayOrder' | 'hour' | 'subject'
+  const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const activeDayOrder = dayOrderVal || String(effectiveDayOrder);
+
+  function handleSaveClick(){
+    const isValid = validateBeforeSend
+      ? validateBeforeSend()
+      : Boolean(dateVal && activeDayOrder && String(hourVal || '').trim() && String(subjectVal || '').trim());
+    if(!isValid || !activeDayOrder) return;
+    setShowSaveConfirm(true);
+  }
+
+  function handleConfirmSave(){
+    setShowSaveConfirm(false);
+    handleSend();
+  }
 
   function handlePickDayOrder(d){
     const nextDo = String(d);
@@ -206,7 +221,7 @@ export default function Attendance({
             <button type="button" className={"sticky-copy-btn"+shakeCls('copyBtn')} onClick={handleCopy}>
               Copy
             </button>
-            <button type="button" className={"sticky-send-btn"+shakeCls('sendBtn')} disabled={sendBusy} onClick={handleSend}>
+            <button type="button" className={"sticky-send-btn"+shakeCls('sendBtn')} disabled={sendBusy} onClick={handleSaveClick}>
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12c0 1.85.5 3.58 1.36 5.07L2 22l5.13-1.32A9.93 9.93 0 0012 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm5.2 14.3c-.22.62-1.28 1.18-1.77 1.25-.45.07-1.02.1-1.65-.1-.38-.12-.86-.28-1.48-.55-2.6-1.12-4.3-3.73-4.43-3.9-.13-.17-1.06-1.4-1.06-2.67 0-1.27.66-1.9.9-2.16.22-.24.5-.3.66-.3.17 0 .3 0 .43.01.14.01.33-.05.51.4.2.5.66 1.74.72 1.86.06.13.1.28.02.45-.42.9-.86 1.18-.6 1.6.74 1.2 1.36 1.78 2.4 2.4.18.1.3.08.43-.03.16-.13.65-.68.83-.91.18-.23.35-.18.58-.1.23.08 1.46.7 1.71.83.25.13.42.2.48.31.06.12.06.65-.16 1.27z"/></svg>
               {sendBusy ? 'Saving…' : 'Save & Send'}
             </button>
@@ -295,6 +310,57 @@ export default function Attendance({
                 </div>
               )
             )}
+          </div>
+        </div>
+      )}
+
+      {showSaveConfirm && (
+        <div
+          className="do-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="saveConfirmTitle"
+          onClick={function(e){ if(e.target === e.currentTarget) setShowSaveConfirm(false); }}
+        >
+          <div className="do-modal-card">
+            <div className="do-modal-head" style={{ marginBottom: 8 }}>
+              <h3 id="saveConfirmTitle" className="do-modal-title">Confirm Attendance</h3>
+              <button
+                type="button"
+                className="do-modal-close"
+                aria-label="Close confirmation"
+                onClick={function(){ setShowSaveConfirm(false); }}
+              >
+                ×
+              </button>
+            </div>
+            <p className="save-confirm-msg">Are you confirm to save this attendance?</p>
+            <div className="save-confirm-summary">
+              <div className="save-confirm-meta">
+                {formatNiceDate(dateVal)} • Day Order {activeDayOrder} • Hour {hourVal}
+              </div>
+              <div className="save-confirm-subject">{subjectVal}</div>
+              <div className="save-confirm-counts">
+                <span className="p">{summary.totalPresent} Present</span> · <span className="a">{summary.totalAbsent} Absent</span>
+              </div>
+            </div>
+            <div className="save-confirm-actions">
+              <button
+                type="button"
+                className="save-confirm-cancel"
+                onClick={function(){ setShowSaveConfirm(false); }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="save-confirm-btn"
+                disabled={sendBusy}
+                onClick={handleConfirmSave}
+              >
+                Confirm &amp; Save
+              </button>
+            </div>
           </div>
         </div>
       )}

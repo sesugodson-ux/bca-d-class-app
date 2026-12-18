@@ -5,12 +5,12 @@ import ProgressRing from '../../components/common/ProgressRing';
 import RemoveBtn from '../../components/common/RemoveBtn';
 import SemesterFilterBar from '../../components/common/SemesterFilterBar';
 import ToggleSwitch from '../../components/common/ToggleSwitch';
-import TimetableWidget from '../../components/Timetable/TimetableWidget';
 import { APP_MODULES, DAY_ORDERS, HOURS } from '../../utils/constants';
 import { formatNiceDate, normalizeRollNo, maskDobValue, todayISO } from '../../utils/helpers';
 import './AdminSettings.css';
 
 export default function AdminSettings({
+  isAdmin = false,
   currentAdminRollNo,
   classStats = {},
   onOpenDailyAttendance,
@@ -63,10 +63,30 @@ export default function AdminSettings({
   handleExportAbsenteesPdfForDate
 }){
   const [activeSection, setActiveSection] = useState(null);
+  const [pendingDayOrder, setPendingDayOrder] = useState(null);
+  const [isEditingTimetable, setIsEditingTimetable] = useState(false);
+  const [editDayOrder, setEditDayOrder] = useState(currentDayOrder || 1);
 
   function openSection(id){
     setActiveSection(id);
+    if(id === 'dayOrder'){
+      setIsEditingTimetable(false);
+      setEditDayOrder(currentDayOrder || 1);
+      setPendingDayOrder(null);
+    }
     window.scrollTo(0, 0);
+  }
+
+  function handleRequestDayOrder(day){
+    if(!isAdmin) return;
+    if(day === currentDayOrder) return;
+    setPendingDayOrder(day);
+  }
+
+  function handleConfirmDayOrder(){
+    if(!isAdmin || pendingDayOrder == null) return;
+    saveCurrentDayOrder(pendingDayOrder);
+    setPendingDayOrder(null);
   }
 
   const hubItems = [
@@ -354,7 +374,11 @@ export default function AdminSettings({
         <button
           type="button"
           className="admin-back-btn"
-          onClick={function(){ setActiveSection(null); }}
+          onClick={function(){
+            setActiveSection(null);
+            setIsEditingTimetable(false);
+            setPendingDayOrder(null);
+          }}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6"/>
@@ -388,47 +412,150 @@ export default function AdminSettings({
               <h2 className="card-title">Active Day Order (1–6)</h2>
               <span className="day-order-badge" style={{ marginLeft: 0 }}>Order {currentDayOrder}</span>
             </div>
-            <div className="admin-do-pills">
+            <p className="helper-text" style={{ marginTop: 0 }}>
+              Tap a Day Order pill to change the active Day Order across the app (confirmation required).
+            </p>
+            <div className="admin-do-pills" style={{ marginBottom: 0 }}>
               {DAY_ORDERS.map(function(d){
                 return (
                   <button
                     key={d}
                     type="button"
+                    disabled={!isAdmin}
                     className={'admin-do-pill' + (currentDayOrder === d ? ' active' : '')}
-                    onClick={function(){ saveCurrentDayOrder(d); }}
+                    onClick={function(){ handleRequestDayOrder(d); }}
                   >
                     {d}
                   </button>
                 );
               })}
             </div>
-            <div className="admin-slot-list">
-              {HOURS.map(function(h){
-                const val = timetable[currentDayOrder + '-' + h] || '';
-                return (
-                  <div key={h} className="admin-slot-row">
-                    <span className="admin-slot-hour">H{h}</span>
-                    <select
-                      className="admin-slot-select"
-                      aria-label={'Hour ' + h + ' subject'}
-                      value={val}
-                      onChange={function(e){ saveTimetableSlot(currentDayOrder, h, e.target.value); }}
-                    >
-                      <option value="">— Free —</option>
-                      {subjects.map(function(s){
-                        return <option key={s} value={s}>{s}</option>;
-                      })}
-                    </select>
-                  </div>
-                );
-              })}
-            </div>
           </section>
 
           <section className="card">
-            <h2 className="card-title">All 6 Day Orders Editor</h2>
-            <TimetableWidget bare timetable={timetable} currentDayOrder={currentDayOrder} onChangeDayOrder={saveCurrentDayOrder} editable={true} subjects={subjects} onSaveSlot={saveTimetableSlot} />
+            <div className="card-title-row">
+              <h2 className="card-title">
+                Timetable Slots · Day Order {isEditingTimetable ? editDayOrder : currentDayOrder}
+              </h2>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className={'admin-edit-tt-btn' + (isEditingTimetable ? ' done' : '')}
+                  onClick={function(){
+                    if(!isEditingTimetable){
+                      setEditDayOrder(currentDayOrder || 1);
+                      setIsEditingTimetable(true);
+                    } else {
+                      setIsEditingTimetable(false);
+                    }
+                  }}
+                >
+                  {isEditingTimetable ? 'Done Editing' : 'Edit Timetable'}
+                </button>
+              )}
+            </div>
+
+            {!isEditingTimetable ? (
+              <>
+                <p className="helper-text" style={{ marginTop: 0 }}>
+                  Slots are locked to prevent accidental changes. Tap <strong>Edit Timetable</strong> to modify subjects.
+                </p>
+                <div className="admin-slot-list" style={{ marginBottom: 0 }}>
+                  {HOURS.map(function(h){
+                    const val = (timetable[currentDayOrder + '-' + h] || '').trim() || '— Free —';
+                    return (
+                      <div key={h} className="admin-slot-row locked">
+                        <span className="admin-slot-hour">H{h}</span>
+                        <span className="admin-slot-readonly">{val}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="helper-text" style={{ marginTop: 0 }}>
+                  Pick any Day Order (1–6) below to edit its Hour 1–5 subjects in Supabase.
+                </p>
+                <div className="admin-do-pills">
+                  {DAY_ORDERS.map(function(d){
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        className={'admin-do-pill' + (editDayOrder === d ? ' active' : '')}
+                        onClick={function(){ setEditDayOrder(d); }}
+                      >
+                        DO {d}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="admin-slot-list">
+                  {HOURS.map(function(h){
+                    const val = timetable[editDayOrder + '-' + h] || '';
+                    return (
+                      <div key={h} className="admin-slot-row">
+                        <span className="admin-slot-hour">H{h}</span>
+                        <select
+                          className="admin-slot-select"
+                          aria-label={'Day Order ' + editDayOrder + ' Hour ' + h + ' subject'}
+                          value={val}
+                          onChange={function(e){ saveTimetableSlot(editDayOrder, h, e.target.value); }}
+                        >
+                          <option value="">— Free —</option>
+                          {subjects.map(function(s){
+                            return <option key={s} value={s}>{s}</option>;
+                          })}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ minHeight: 44 }}
+                  onClick={function(){ setIsEditingTimetable(false); }}
+                >
+                  Done Editing
+                </button>
+              </>
+            )}
           </section>
+
+          {pendingDayOrder != null && isAdmin && (
+            <div
+              className="admin-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirmDayOrderTitle"
+              onClick={function(e){ if(e.target === e.currentTarget) setPendingDayOrder(null); }}
+            >
+              <div className="admin-modal-card">
+                <h3 id="confirmDayOrderTitle" className="admin-modal-title">Confirm Day Order</h3>
+                <p className="admin-modal-msg">
+                  Do you want to proceed and set <strong>Day Order {pendingDayOrder}</strong> as the active Day Order for the entire app?
+                </p>
+                <div className="admin-modal-actions">
+                  <button
+                    type="button"
+                    className="admin-modal-cancel"
+                    onClick={function(){ setPendingDayOrder(null); }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-modal-confirm"
+                    onClick={handleConfirmDayOrder}
+                  >
+                    Confirm
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
 

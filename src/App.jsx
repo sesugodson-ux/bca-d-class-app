@@ -1718,6 +1718,7 @@ export default function App() {
             summary={summary}
             buildRawMessage={buildRawMessage}
             sendBusy={sendBusy}
+            validateBeforeSend={validateBeforeSend}
             handleSend={handleSend}
             handleCopy={handleCopy}
             scanBusy={scanBusy}
@@ -1818,6 +1819,7 @@ export default function App() {
 
         {view === 'adminDashboard' && isAdmin && (
           <AdminSettings
+            isAdmin={isAdmin}
             currentAdminRollNo={activeAdminRoll || (currentUser && currentUser.rollNo) || ''}
             classStats={classStats}
             onOpenDailyAttendance={function () { handleModuleClick('attendanceReport'); }}

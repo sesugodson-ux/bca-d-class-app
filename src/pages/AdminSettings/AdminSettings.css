@@ -53,6 +53,56 @@
   font-family:inherit;cursor:pointer;outline:none;
 }
 .admin-slot-select option{background:#FFFFFF;color:var(--text);}
+.admin-slot-row.locked{background:#F8F6FF;border-color:rgba(108,68,217,.10);}
+.admin-slot-readonly{
+  flex:1 1 auto;min-width:0;text-align:right;
+  font-size:13px;font-weight:700;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.admin-edit-tt-btn{
+  min-height:32px;padding:0 12px;border-radius:999px;
+  border:1px solid rgba(108,68,217,.2);background:var(--accent-tint);
+  color:var(--accent-dark);font-size:12px;font-weight:700;cursor:pointer;
+  transition:background .15s var(--ease),color .15s var(--ease);
+}
+.admin-edit-tt-btn:hover{background:#DFD3FF;}
+.admin-edit-tt-btn.done{
+  background:var(--accent);border-color:var(--accent);color:#FFFFFF;
+}
+
+/* ===== DAY ORDER CONFIRMATION MODAL ===== */
+.admin-modal-backdrop{
+  position:fixed;inset:0;z-index:65;
+  background:rgba(24,26,42,.48);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;animation:viewFade .18s var(--ease);
+}
+.admin-modal-card{
+  width:100%;max-width:360px;
+  background:#FFFFFF;border-radius:20px;
+  border:1px solid rgba(108,68,217,.14);
+  padding:20px;
+  box-shadow:0 20px 44px -10px rgba(75,46,131,.28);
+  animation:chipIn .18s var(--ease);
+}
+.admin-modal-title{margin:0 0 8px;font-size:17px;font-weight:800;color:var(--text);}
+.admin-modal-msg{margin:0 0 18px;font-size:13.5px;line-height:1.5;color:var(--text-dim);}
+.admin-modal-msg strong{color:var(--accent-dark);}
+.admin-modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.admin-modal-cancel{
+  min-height:44px;border-radius:12px;
+  background:#F5F2FF;border:1px solid #DDD0FF;
+  color:#4B2E83;font-size:13.5px;font-weight:700;cursor:pointer;
+}
+.admin-modal-cancel:hover{background:#EDE7FF;}
+.admin-modal-confirm{
+  min-height:44px;border-radius:12px;border:none;
+  background:linear-gradient(135deg,#9671F6,#6C44D9);
+  color:#FFFFFF;font-size:13.5px;font-weight:700;cursor:pointer;
+  box-shadow:0 8px 18px -4px rgba(108,68,217,.45);
+}
+.admin-modal-confirm:hover{filter:brightness(1.06);}
 .admin-quick-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;}
 .admin-quick-link-btn{
   flex:1 1 130px;padding:9px 12px;border-radius:var(--radius-sm);
