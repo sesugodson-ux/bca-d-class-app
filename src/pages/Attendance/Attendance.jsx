@@ -26,7 +26,7 @@ export default function Attendance({
   validateBeforeSend,
   handleSend,
   handleCopy,
-  scanBusy, scanData, scanDayOrder,
+  scanBusy, scanData, scanDayOrder, scanError,
   handleScanImage, applyScannedHour, clearScan
 }){
   function syncSubjectForSlot(dOrder, hour){
@@ -88,6 +88,7 @@ export default function Attendance({
         scanBusy={scanBusy}
         scanData={scanData}
         scanDayOrder={scanDayOrder}
+        scanError={scanError}
         hourVal={hourVal}
         onFileSelected={handleScanImage}
         onSelectHour={function(h){ applyScannedHour(h); }}

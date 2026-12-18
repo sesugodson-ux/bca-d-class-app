@@ -1,10 +1,10 @@
 // File: src/pages/Attendance/ScanAttendanceCard.jsx
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { HOURS } from '../../utils/constants';
 import { formatNiceDate } from '../../utils/helpers';
 
 export default function ScanAttendanceCard({
-  scanBusy, scanData, scanDayOrder, hourVal,
+  scanBusy, scanData, scanDayOrder, scanError, hourVal,
   onFileSelected, onSelectHour, onClear
 }){
   const cameraRef = useRef(null);
@@ -39,6 +39,12 @@ export default function ScanAttendanceCard({
       {/* capture="environment" opens the rear camera on phones; desktops ignore it */}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" style={{display:'none'}} onChange={handleChange} />
       <input ref={uploadRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleChange} />
+
+      {scanError && (
+        <div className="warning-box" role="alert">
+          <strong>Scan error:</strong> {scanError}
+        </div>
+      )}
 
       {scanData && (
         <div className="scan-review">

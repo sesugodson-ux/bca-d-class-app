@@ -664,7 +664,7 @@ export default function App() {
     setCurrentAdminRollNo('');
     setCurrentStudyRollNo('');
     setCurrentStudyIsAdmin(false);
-    setScanData(null); setScanDayOrder(null); setDayOrderVal('');
+    setScanData(null); setScanDayOrder(null); setDayOrderVal(''); setScanError('');
     setSemesterResults([]); setSemesterList([]); setSelectedSemester(null);
     setView('landing');
     window.scrollTo(0, 0);
@@ -748,8 +748,33 @@ export default function App() {
   const [scanBusy, setScanBusy] = useState(false);
   const [scanData, setScanData] = useState(null);       // { date, dayOrder, hours: { 1: { ids, unresolved, leftSkipped, isBlank }, ... } }
   const [scanDayOrder, setScanDayOrder] = useState(null); // day order read from the note (overrides today's on save)
+  const [scanError, setScanError] = useState('');
   const [dayOrderVal, setDayOrderVal] = useState('');
   const effectiveDayOrder = Number(dayOrderVal || scanDayOrder || currentDayOrder);
+
+  async function extractInvokeErrorMessage(error, data) {
+    if (data && data.error) return String(data.error);
+    if (error && error.context && typeof error.context.text === 'function') {
+      try {
+        const raw = await error.context.text();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && (parsed.error || parsed.message)) {
+              return String(parsed.error || parsed.message);
+            }
+          } catch {
+            return raw.slice(0, 180);
+          }
+          return raw.slice(0, 180);
+        }
+      } catch {
+        // fall back to error.message
+      }
+    }
+    if (error && error.message) return String(error.message);
+    return 'Could not read the note — try a clearer, well-lit photo';
+  }
 
   /* Loads one scanned hour into the grid and picks its timetable subject.
      `data` is passed explicitly right after scanning, because scanData state
@@ -775,14 +800,17 @@ export default function App() {
     if (!/^image\//.test(file.type)) { showToast('Please choose an image file', true); return; }
 
     setScanBusy(true);
+    setScanError('');
     try {
-      const { base64, mimeType } = await compressImageToBase64(file);
+      const { base64, mimeType } = await compressImageToBase64(file, 1024, 0.65);
       const { data, error } = await supabase.functions.invoke('scan-attendance', {
         body: { imageBase64: base64, mimeType: mimeType }
       });
       if (error || !data || data.error) {
-        console.error(error || (data && data.error));
-        showToast('Could not read the note — try a clearer, well-lit photo', true);
+        const errMsg = await extractInvokeErrorMessage(error, data);
+        console.error('scan-attendance failed:', errMsg, error || data);
+        setScanError(errMsg);
+        showToast(errMsg, true);
         return;
       }
 
@@ -806,14 +834,16 @@ export default function App() {
         showToast('No absentee rows found on the note', true);
       }
     } catch (e) {
-      console.error(e);
-      showToast('Could not read the note — try a clearer, well-lit photo', true);
+      const errMsg = (e && e.message) ? String(e.message) : 'Could not read the note — try a clearer, well-lit photo';
+      console.error('scan-attendance exception:', e);
+      setScanError(errMsg);
+      showToast(errMsg, true);
     } finally {
       setScanBusy(false);
     }
   }
 
-  function clearScan() { setScanData(null); setScanDayOrder(null); setDayOrderVal(''); }
+  function clearScan() { setScanData(null); setScanDayOrder(null); setDayOrderVal(''); setScanError(''); }
 
   const activeStudents = useMemo(function () {
     return studentDb.filter(function (s) { return s.name !== 'XX' && leftIds.indexOf(s.id) === -1; });
@@ -1724,6 +1754,7 @@ export default function App() {
             scanBusy={scanBusy}
             scanData={scanData}
             scanDayOrder={scanDayOrder}
+            scanError={scanError}
             handleScanImage={handleScanImage}
             applyScannedHour={applyScannedHour}
             clearScan={clearScan}
